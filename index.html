@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="description" content="Pediatrik EKG değerlendirme aracı">
+<title>EKG · Cep</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-elev-2: #1c232c;
+    --border: #2a3038;
+    --border-strong: #3a424c;
+    --text: #e6edf3;
+    --text-mute: #8b949e;
+    --text-dim: #6e7681;
+    --accent: #7ee2c1;
+    --accent-dim: #4d9b86;
+    --warn: #d4a574;
+    --crit: #e06c75;
+    --info: #79c0ff;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--sans); background: var(--bg);
+    color: var(--text); line-height: 1.5;
+    min-height: 100vh; padding-bottom: env(safe-area-inset-bottom);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border); background: var(--bg);
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .header-inner { max-width: 880px; margin: 0 auto; padding: 14px 16px; }
+
+  .brand {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px;
+  }
+  .brand-left { display: flex; align-items: baseline; gap: 10px; }
+  .brand-mark {
+    font-family: var(--mono); font-weight: 700; font-size: 17px;
+    color: var(--accent); letter-spacing: -0.02em;
+  }
+  .brand-mark::before { content: '▍'; margin-right: 6px; color: var(--accent); }
+  .brand-sub {
+    font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .btn-reset {
+    background: none; border: 1px solid var(--border); color: var(--text-mute);
+    font-family: var(--mono); font-size: 11px; padding: 5px 10px;
+    border-radius: 5px; cursor: pointer; letter-spacing: 0.04em;
+  }
+  .btn-reset:hover { border-color: var(--accent-dim); color: var(--accent); }
+
+  main { max-width: 880px; margin: 0 auto; padding: 18px 16px 80px; }
+
+  .card {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin-bottom: 12px;
+  }
+
+  .card-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 12px; gap: 12px;
+  }
+
+  .card-title {
+    font-family: var(--mono); font-size: 13px; font-weight: 600;
+    color: var(--text); letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  .card-tag {
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+
+  .seg-row {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .seg-group {
+    display: flex; flex-direction: column; gap: 6px; flex: 1;
+    min-width: 130px;
+  }
+  .seg-label {
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .seg {
+    display: flex; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px;
+  }
+  .seg-btn {
+    flex: 1; background: none; border: none; color: var(--text-mute);
+    font-family: var(--mono); font-size: 11.5px; font-weight: 500;
+    padding: 7px 6px; border-radius: 4px; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .seg-btn.active { background: var(--bg-elev-2); color: var(--accent); }
+
+  .grid-2 {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 10px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label {
+    font-family: var(--mono); font-size: 11px; color: var(--text-mute);
+    letter-spacing: 0.03em; display: flex;
+    justify-content: space-between; align-items: baseline;
+  }
+  .unit { font-size: 9.5px; color: var(--text-dim); }
+
+  input[type="number"] {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 11px; border-radius: 5px;
+    font-family: var(--mono); font-size: 15px; font-weight: 600;
+    width: 100%; text-align: center;
+    -webkit-appearance: none; appearance: none;
+  }
+  input:focus { outline: none; border-color: var(--accent-dim); background: var(--bg-elev-2); }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+
+  /* Sonuç gösterimi */
+  .out-row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .out-row:last-child { border-bottom: none; }
+  .out-row:first-of-type { padding-top: 4px; }
+
+  .out-label {
+    font-family: var(--mono); font-size: 11px; color: var(--text-mute);
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .out-value {
+    font-family: var(--mono); font-size: 18px; font-weight: 600;
+    color: var(--accent); letter-spacing: -0.02em;
+  }
+  .out-value.warn { color: var(--warn); }
+  .out-value.crit { color: var(--crit); }
+  .out-value.mute { color: var(--text-mute); font-size: 14px; }
+  .out-sub {
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 4px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  }
+  .badge.ok    { background: rgba(126, 226, 193, 0.15); color: var(--accent); }
+  .badge.warn  { background: rgba(212, 165, 116, 0.15); color: var(--warn); }
+  .badge.crit  { background: rgba(224, 108, 117, 0.15); color: var(--crit); }
+  .badge.info  { background: rgba(121, 192, 255, 0.15); color: var(--info); }
+  .badge.mute  { background: rgba(139, 148, 158, 0.1); color: var(--text-mute); }
+
+  .yorum {
+    margin-top: 10px; padding: 10px 12px;
+    background: var(--bg-elev-2); border-left: 3px solid var(--accent-dim);
+    border-radius: 0 6px 6px 0;
+    font-size: 12.5px; color: var(--text-mute); line-height: 1.55;
+  }
+  .yorum.warn { border-left-color: var(--warn); }
+  .yorum.crit { border-left-color: var(--crit); }
+  .yorum.info { border-left-color: var(--info); }
+  .yorum strong { color: var(--text); }
+  .yorum .num { font-family: var(--mono); color: var(--accent); font-weight: 600; }
+
+  /* Eksen seçici - özel */
+  .axis-row { display: flex; gap: 12px; margin-bottom: 10px; }
+  .axis-group { flex: 1; }
+  .axis-label {
+    font-family: var(--mono); font-size: 11px; color: var(--text-mute);
+    letter-spacing: 0.03em; display: block; margin-bottom: 6px;
+    text-align: center;
+  }
+  .axis-seg {
+    display: flex; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 3px;
+  }
+  .axis-btn {
+    flex: 1; background: none; border: none; color: var(--text-mute);
+    font-family: var(--mono); font-size: 14px; font-weight: 700;
+    padding: 9px 0; border-radius: 4px; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .axis-btn.active { background: var(--bg-elev-2); color: var(--accent); }
+
+  /* Patern checkbox list */
+  .pat-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  @media (max-width: 540px) { .pat-list { grid-template-columns: 1fr; } }
+
+  .pat-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 5px;
+    cursor: pointer; transition: border-color 0.15s, background 0.15s;
+  }
+  .pat-item:hover { border-color: var(--accent-dim); }
+  .pat-item input { width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+  .pat-item label {
+    cursor: pointer; flex: 1; margin: 0;
+    font-family: var(--sans); font-size: 12.5px;
+    color: var(--text-mute); text-transform: none; letter-spacing: 0;
+    display: block;
+  }
+  .pat-item input:checked ~ label { color: var(--text); font-weight: 500; }
+  .pat-item:has(input:checked) {
+    border-color: var(--accent-dim);
+    background: var(--bg-elev-2);
+  }
+
+  .small-note {
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-dim);
+    margin-top: 8px; line-height: 1.5;
+  }
+
+  .ref-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 11.5px; margin-top: 6px;
+  }
+  .ref-table th, .ref-table td {
+    padding: 6px 8px; border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .ref-table th {
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text-dim); font-weight: 500;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .ref-table td {
+    font-family: var(--mono); color: var(--text-mute);
+  }
+  .ref-table td:first-child { color: var(--text); }
+  .ref-table tr:last-child td { border-bottom: none; }
+  .ref-table tr.current td {
+    background: rgba(126, 226, 193, 0.05);
+    color: var(--accent);
+  }
+
+  .foot {
+    text-align: center; padding: 24px 16px;
+    font-family: var(--mono); font-size: 10.5px;
+    color: var(--text-dim); letter-spacing: 0.04em;
+  }
+
+  .hint {
+    background: var(--bg-elev); border: 1px dashed var(--border);
+    border-radius: 8px; padding: 14px 16px;
+    font-family: var(--mono); font-size: 12px; color: var(--text-mute);
+    line-height: 1.6; margin-bottom: 12px;
+  }
+  .hint strong { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-left">
+        <span class="brand-mark">ekg · cep</span>
+        <span class="brand-sub">pediatri</span>
+      </div>
+      <button class="btn-reset" onclick="resetAll()">Sıfırla</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- HASTA & KAĞIT -->
+  <div class="card">
+    <div class="seg-row">
+      <div class="seg-group">
+        <div class="seg-label">Yaş grubu</div>
+        <div class="seg" id="seg-yas">
+          <button class="seg-btn" data-yas="yd">0–1 ay</button>
+          <button class="seg-btn" data-yas="sut">1–12 ay</button>
+          <button class="seg-btn active" data-yas="kucuk">1–5 y</button>
+          <button class="seg-btn" data-yas="okul">5–12 y</button>
+          <button class="seg-btn" data-yas="adol">12+ y</button>
+        </div>
+      </div>
+    </div>
+    <div class="seg-row" style="margin-top:10px;">
+      <div class="seg-group">
+        <div class="seg-label">Cinsiyet</div>
+        <div class="seg" id="seg-cins">
+          <button class="seg-btn active" data-cins="e">Erkek</button>
+          <button class="seg-btn" data-cins="k">Kız</button>
+        </div>
+      </div>
+      <div class="seg-group">
+        <div class="seg-label">Kağıt hızı</div>
+        <div class="seg" id="seg-hiz">
+          <button class="seg-btn active" data-hiz="25">25 mm/s</button>
+          <button class="seg-btn" data-hiz="50">50 mm/s</button>
+        </div>
+      </div>
+    </div>
+    <div class="small-note" id="kk-info">
+      25 mm/s'de: <strong>1 küçük kare = 40 ms</strong> · 1 büyük kare (5) = 200 ms
+    </div>
+  </div>
+
+  <div class="hint">
+    Tüm girişler <strong>küçük kare sayısı</strong> ile. RR yazınca hız, QT yazınca QTc otomatik açılır. PR/QRS/eksen/patern ekleyince yorum derinleşir.
+  </div>
+
+  <!-- HIZ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">Hız</div>
+      <span class="card-tag">RR aralığı</span>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>RR <span class="unit">küçük kare</span></label>
+        <input type="number" step="any" id="rr-kk" inputmode="decimal" placeholder="örn. 20">
+      </div>
+      <div class="field">
+        <label>RR <span class="unit">ms</span></label>
+        <input type="number" step="any" id="rr-ms" readonly tabindex="-1">
+      </div>
+    </div>
+    <div id="hr-out" style="display:none;">
+      <div class="out-row">
+        <span class="out-label">Kalp hızı</span>
+        <span class="out-value" id="hr-val">—</span>
+        <span class="out-sub">bpm</span>
+      </div>
+      <div class="yorum" id="hr-yorum"></div>
+    </div>
+  </div>
+
+  <!-- İLETİM -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">İletim</div>
+      <span class="card-tag">PR · QRS</span>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>PR <span class="unit">küçük kare</span></label>
+        <input type="number" step="any" id="pr-kk" inputmode="decimal" placeholder="örn. 4">
+      </div>
+      <div class="field">
+        <label>QRS <span class="unit">küçük kare</span></label>
+        <input type="number" step="any" id="qrs-kk" inputmode="decimal" placeholder="örn. 2">
+      </div>
+    </div>
+    <div id="iletim-out" style="display:none;">
+      <div class="out-row">
+        <span class="out-label">PR</span>
+        <span class="out-value mute" id="pr-val">—</span>
+        <span class="out-sub">ms</span>
+      </div>
+      <div class="out-row">
+        <span class="out-label">QRS</span>
+        <span class="out-value mute" id="qrs-val">—</span>
+        <span class="out-sub">ms</span>
+      </div>
+      <div class="yorum" id="iletim-yorum"></div>
+    </div>
+  </div>
+
+  <!-- QT / QTc -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">QT / QTc</div>
+      <span class="card-tag">Bazett + Fridericia</span>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>QT <span class="unit">küçük kare</span></label>
+        <input type="number" step="any" id="qt-kk" inputmode="decimal" placeholder="örn. 9">
+      </div>
+      <div class="field">
+        <label>QT <span class="unit">ms</span></label>
+        <input type="number" step="any" id="qt-ms" readonly tabindex="-1">
+      </div>
+    </div>
+    <div id="qt-out" style="display:none;">
+      <div class="out-row">
+        <span class="out-label">QTc (Bazett)</span>
+        <span class="out-value" id="qtcb-val">—</span>
+        <span class="out-sub">ms</span>
+      </div>
+      <div class="out-row">
+        <span class="out-label">QTc (Fridericia)</span>
+        <span class="out-value mute" id="qtcf-val">—</span>
+        <span class="out-sub">ms</span>
+      </div>
+      <div class="yorum" id="qt-yorum"></div>
+    </div>
+    <div class="small-note">
+      Bazett (QT/√RR) klasik · Fridericia (QT/∛RR) taşikardide daha doğrudur. HR &gt; 100 ise Fridericia'ya güven.
+    </div>
+  </div>
+
+  <!-- EKSEN -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">QRS Ekseni</div>
+      <span class="card-tag">DI + aVF kadran</span>
+    </div>
+    <div class="axis-row">
+      <div class="axis-group">
+        <span class="axis-label">DI net</span>
+        <div class="axis-seg" id="seg-di">
+          <button class="axis-btn" data-val="pos">+</button>
+          <button class="axis-btn" data-val="iso">≈0</button>
+          <button class="axis-btn" data-val="neg">−</button>
+        </div>
+      </div>
+      <div class="axis-group">
+        <span class="axis-label">aVF net</span>
+        <div class="axis-seg" id="seg-avf">
+          <button class="axis-btn" data-val="pos">+</button>
+          <button class="axis-btn" data-val="iso">≈0</button>
+          <button class="axis-btn" data-val="neg">−</button>
+        </div>
+      </div>
+    </div>
+    <div id="axis-out" style="display:none;">
+      <div class="out-row">
+        <span class="out-label">Kadran</span>
+        <span class="out-value" id="axis-val">—</span>
+      </div>
+      <div class="yorum" id="axis-yorum"></div>
+    </div>
+    <div class="small-note">
+      Net pozitif = QRS net yukarı baskın · negatif = aşağı baskın · ≈0 = isoelektrik (yukarı-aşağı eşit).
+    </div>
+  </div>
+
+  <!-- PATERN -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">Patern Kontrolü</div>
+      <span class="card-tag">Refleks</span>
+    </div>
+    <div class="pat-list">
+      <div class="pat-item">
+        <input type="checkbox" id="p-tsiv" class="pat">
+        <label for="p-tsiv">Sivri T (özellikle prekordiyal)</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-tduz" class="pat">
+        <label for="p-tduz">Düz/inverte T + U dalgası</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-delta" class="pat">
+        <label for="p-delta">Kısa PR + delta dalgası</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-stel" class="pat">
+        <label for="p-stel">ST elevasyonu</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-stdep" class="pat">
+        <label for="p-stdep">ST depresyonu</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-brug" class="pat">
+        <label for="p-brug">V1–V3 coved ST (Brugada)</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-pkayb" class="pat">
+        <label for="p-pkayb">P dalgası yok / düzensiz RR</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-svt" class="pat">
+        <label for="p-svt">Dar QRS taşikardi, P görünmez</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-genis" class="pat">
+        <label for="p-genis">Geniş QRS taşikardi</label>
+      </div>
+      <div class="pat-item">
+        <input type="checkbox" id="p-blok" class="pat">
+        <label for="p-blok">AV blok şüphesi (PR uzun / dropped beat)</label>
+      </div>
+    </div>
+    <div class="yorum" id="pat-yorum" style="display:none;"></div>
+  </div>
+
+  <!-- YAŞA GÖRE REFERANS -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">Yaşa Göre Normaller</div>
+      <span class="card-tag">Park's / Davignon</span>
+    </div>
+    <table class="ref-table" id="ref-tbl"></table>
+    <div class="small-note">
+      Park's Pediatric Cardiology + Davignon 1979/1980 normal değer tabloları. T inversiyonu V1: yenidoğan sonrası → adölesana kadar normal. V5-V6 negatif T = patolojik.
+    </div>
+  </div>
+
+  <div class="foot">ekg · cep · v0.1 · pediatri</div>
+
+</main>
+
+<script>
+/* ============================================================
+   EKG · CEP
+   ============================================================ */
+
+let yas = 'kucuk';
+let cins = 'e';
+let kagitHizi = 25;     // mm/sn
+let di = null, avf = null;
+
+// 1 küçük kare = 1mm. 25 mm/sn'de 1 mm = 1/25 sn = 40 ms
+// 50 mm/sn'de 1 mm = 20 ms
+function msPerKK() {
+  return kagitHizi === 25 ? 40 : 20;
+}
+
+/* Yaşa göre normal aralıklar (ms cinsinden) */
+const NORMS = {
+  yd:    { label: '0–1 ay',     hr: [90, 180],  pr: [80, 110],  qrs: [40, 75],  axisRange: [30, 180],   qtcM: 470, qtcF: 470 },
+  sut:   { label: '1–12 ay',    hr: [100, 180], pr: [70, 140],  qrs: [40, 80],  axisRange: [10, 125],   qtcM: 460, qtcF: 460 },
+  kucuk: { label: '1–5 yaş',    hr: [70, 150],  pr: [80, 150],  qrs: [50, 90],  axisRange: [0, 110],    qtcM: 450, qtcF: 460 },
+  okul:  { label: '5–12 yaş',   hr: [60, 130],  pr: [90, 160],  qrs: [60, 95],  axisRange: [15, 110],   qtcM: 450, qtcF: 460 },
+  adol:  { label: '12+ yaş',    hr: [60, 100],  pr: [120, 200], qrs: [70, 100], axisRange: [15, 110],   qtcM: 450, qtcF: 460 }
+};
+
+/* ---------- segmented butonlar ---------- */
+document.querySelectorAll('#seg-yas .seg-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-yas .seg-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    yas = b.dataset.yas;
+    updateRefTable();
+    recompute();
+  });
+});
+
+document.querySelectorAll('#seg-cins .seg-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-cins .seg-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    cins = b.dataset.cins;
+    recompute();
+  });
+});
+
+document.querySelectorAll('#seg-hiz .seg-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-hiz .seg-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    kagitHizi = parseInt(b.dataset.hiz);
+    const msKK = msPerKK();
+    document.getElementById('kk-info').innerHTML = `${kagitHizi} mm/s'de: <strong>1 küçük kare = ${msKK} ms</strong> · 1 büyük kare (5) = ${msKK * 5} ms`;
+    recompute();
+  });
+});
+
+document.querySelectorAll('#seg-di .axis-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-di .axis-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    di = b.dataset.val;
+    computeAxis();
+  });
+});
+
+document.querySelectorAll('#seg-avf .axis-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#seg-avf .axis-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    avf = b.dataset.val;
+    computeAxis();
+  });
+});
+
+/* ---------- yardımcı ---------- */
+function fmt(n, d) {
+  if (!isFinite(n)) return '—';
+  if (d !== undefined) return n.toFixed(d);
+  if (Math.abs(n) >= 100) return n.toFixed(0);
+  if (Math.abs(n) >= 10) return n.toFixed(1);
+  return n.toFixed(2);
+}
+
+/* ============================================================
+   HIZ
+   ============================================================ */
+function computeHR() {
+  const rrKK = parseFloat(document.getElementById('rr-kk').value);
+  if (!isFinite(rrKK) || rrKK <= 0) {
+    document.getElementById('rr-ms').value = '';
+    document.getElementById('hr-out').style.display = 'none';
+    return null;
+  }
+  const rrMs = rrKK * msPerKK();
+  document.getElementById('rr-ms').value = fmt(rrMs);
+
+  const hr = 60000 / rrMs;
+  document.getElementById('hr-out').style.display = 'block';
+  document.getElementById('hr-val').textContent = fmt(hr);
+
+  const n = NORMS[yas];
+  const hrEl = document.getElementById('hr-val');
+  const yEl = document.getElementById('hr-yorum');
+  hrEl.classList.remove('warn', 'crit');
+  yEl.classList.remove('warn', 'crit', 'info');
+
+  let txt = `Yaş grubu <strong>${n.label}</strong> için normal: <span class="num">${n.hr[0]}–${n.hr[1]}</span> bpm.`;
+  if (hr < n.hr[0]) {
+    hrEl.classList.add('warn');
+    yEl.classList.add('warn');
+    txt += ` Bradikardi — uyku, atletik kalp, AV blok, sinüs nod disfonksiyonu, hipotiroidi, intrakranial basınç (Cushing), hipoksemi (geç), hiperkalemi.`;
+  } else if (hr > n.hr[1]) {
+    hrEl.classList.add(hr > n.hr[1] * 1.2 ? 'crit' : 'warn');
+    yEl.classList.add('warn');
+    txt += ` Taşikardi — ateş, ağrı, ajitasyon, dehidratasyon, hipovolemi, anemi, hipertiroidi, sepsis. <strong>SVT eşiği</strong>: infant &gt;220, çocuk &gt;180.`;
+    if ((yas === 'yd' || yas === 'sut') && hr > 220) {
+      txt += ` <strong style="color:var(--crit);">HR &gt; 220</strong>: SVT olası.`;
+    } else if (yas !== 'yd' && yas !== 'sut' && hr > 180) {
+      txt += ` <strong style="color:var(--crit);">HR &gt; 180</strong>: SVT şüphesi.`;
+    }
+  } else {
+    yEl.classList.add('info');
+    txt += ' Normal aralıkta.';
+  }
+  yEl.innerHTML = txt;
+  return rrMs;
+}
+
+/* ============================================================
+   İLETİM
+   ============================================================ */
+function computeIletim() {
+  const prKK = parseFloat(document.getElementById('pr-kk').value);
+  const qrsKK = parseFloat(document.getElementById('qrs-kk').value);
+  const msKK = msPerKK();
+  const n = NORMS[yas];
+
+  const havePR = isFinite(prKK) && prKK > 0;
+  const haveQRS = isFinite(qrsKK) && qrsKK > 0;
+
+  if (!havePR && !haveQRS) {
+    document.getElementById('iletim-out').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('iletim-out').style.display = 'block';
+
+  let prMs = null, qrsMs = null;
+  let yorumLar = [];
+  let yCls = '';
+
+  if (havePR) {
+    prMs = prKK * msKK;
+    document.getElementById('pr-val').textContent = fmt(prMs);
+    document.getElementById('pr-val').classList.remove('warn', 'crit');
+    if (prMs > n.pr[1]) {
+      document.getElementById('pr-val').classList.add('warn');
+      yorumLar.push(`<strong>PR uzun</strong> (normal &lt; <span class="num">${n.pr[1]}</span> ms): 1° AV blok. Vagal tonus, ilaç (digoksin, beta-bloker, Ca kanal bloker), Lyme miyokarditi, romatizmal kalp, konjenital. Tek başına genelde benign.`);
+      yCls = 'warn';
+    } else if (prMs < n.pr[0]) {
+      document.getElementById('pr-val').classList.add('warn');
+      yorumLar.push(`<strong>PR kısa</strong> (normal &gt; <span class="num">${n.pr[0]}</span> ms): WPW (delta dalgası kontrol et), LGL, junctional ritm, Pompe hastalığı, AV nodal sapma.`);
+      yCls = 'warn';
+    }
+  } else {
+    document.getElementById('pr-val').textContent = '—';
+  }
+
+  if (haveQRS) {
+    qrsMs = qrsKK * msKK;
+    document.getElementById('qrs-val').textContent = fmt(qrsMs);
+    document.getElementById('qrs-val').classList.remove('warn', 'crit');
+    if (qrsMs > n.qrs[1]) {
+      document.getElementById('qrs-val').classList.add(qrsMs > 120 ? 'crit' : 'warn');
+      let qrsTxt = `<strong>Geniş QRS</strong> (normal &lt; <span class="num">${n.qrs[1]}</span> ms): `;
+      if (qrsMs > 120) {
+        qrsTxt += `&gt; 120 ms — dal bloku (LBBB/RBBB), aksesuar yol, VT, hiperkalemi, ilaç (sodyum kanal blokeri intoksikasyonu — trisiklik, kokain), ventriküler ritm, ön-uyarı sendromu, intraventriküler ileti gecikmesi.`;
+      } else {
+        qrsTxt += `sınırda geniş — yaşa göre değerlendir, dal bloku olabilir.`;
+      }
+      yorumLar.push(qrsTxt);
+      yCls = qrsMs > 120 ? 'crit' : 'warn';
+    }
+  } else {
+    document.getElementById('qrs-val').textContent = '—';
+  }
+
+  if (yorumLar.length === 0) {
+    yorumLar.push(`PR ve QRS yaşa göre normal sınırda.`);
+    yCls = 'info';
+  }
+
+  const yEl = document.getElementById('iletim-yorum');
+  yEl.classList.remove('warn', 'crit', 'info');
+  if (yCls) yEl.classList.add(yCls);
+  yEl.innerHTML = yorumLar.join('<br><br>');
+}
+
+/* ============================================================
+   QT / QTc
+   ============================================================ */
+function computeQT(rrMs) {
+  const qtKK = parseFloat(document.getElementById('qt-kk').value);
+  if (!isFinite(qtKK) || qtKK <= 0) {
+    document.getElementById('qt-ms').value = '';
+    document.getElementById('qt-out').style.display = 'none';
+    return;
+  }
+
+  const qtMs = qtKK * msPerKK();
+  document.getElementById('qt-ms').value = fmt(qtMs);
+
+  if (!isFinite(rrMs) || rrMs <= 0) {
+    // RR girilmemiş — sadece QT göster
+    document.getElementById('qt-out').style.display = 'block';
+    document.getElementById('qtcb-val').textContent = '—';
+    document.getElementById('qtcf-val').textContent = '—';
+    document.getElementById('qt-yorum').innerHTML = `QT = <span class="num">${fmt(qtMs)}</span> ms. QTc için RR (küçük kare) gir.`;
+    document.getElementById('qt-yorum').className = 'yorum info';
+    return;
+  }
+
+  const rrSec = rrMs / 1000;
+  const qtcB = qtMs / Math.sqrt(rrSec);
+  const qtcF = qtMs / Math.cbrt(rrSec);
+  const hr = 60000 / rrMs;
+
+  document.getElementById('qt-out').style.display = 'block';
+  document.getElementById('qtcb-val').textContent = fmt(qtcB);
+  document.getElementById('qtcf-val').textContent = fmt(qtcF);
+
+  const n = NORMS[yas];
+  const eşik = cins === 'k' ? n.qtcF : n.qtcM;
+
+  // Pratik klinik eşikleri: Schwartz skoru benzeri
+  // <440 normal, 440-460 sınırda, >460 uzun, >480 anlamlı uzun, >500 yüksek risk
+  const qtcEl = document.getElementById('qtcb-val');
+  const yEl = document.getElementById('qt-yorum');
+  qtcEl.classList.remove('warn', 'crit');
+  yEl.classList.remove('warn', 'crit', 'info', 'ok');
+
+  // HR > 100 ise Fridericia daha güvenilir
+  const useFridericia = hr > 100;
+  const qtcRef = useFridericia ? qtcF : qtcB;
+
+  let txt = `QT <span class="num">${fmt(qtMs)}</span> ms · RR <span class="num">${fmt(rrMs)}</span> ms (HR ${fmt(hr)})<br>`;
+  txt += `Bazett: <span class="num">${fmt(qtcB)}</span> ms · Fridericia: <span class="num">${fmt(qtcF)}</span> ms<br>`;
+  if (useFridericia) {
+    txt += `HR &gt; 100 → <strong>Fridericia tercih</strong> (Bazett taşikardide yanlış yüksek verir).<br><br>`;
+  } else {
+    txt += `<br>`;
+  }
+  txt += `Yaş + cinsiyet eşiği: ≤ <span class="num">${eşik}</span> ms.<br><br>`;
+
+  if (qtcRef < eşik) {
+    qtcEl.classList.add('warn');
+    if (qtcRef < 350) {
+      yEl.classList.add('warn');
+      txt += `<strong>Kısa QT</strong> (&lt;350 ms) — kısa QT sendromu, hiperkalsemi, hipertermia, dijital toksisitesi.`;
+    } else {
+      yEl.classList.add('info');
+      txt += `<strong>Normal QTc</strong>.`;
+    }
+  } else if (qtcRef < 480) {
+    qtcEl.classList.add('warn');
+    yEl.classList.add('warn');
+    txt += `<strong>Sınırda / hafif uzun QTc</strong>. Tekrar EKG (24-48 saatte), holter, aile öyküsü, ilaç sorgulama, elektrolit (K, Mg, Ca).`;
+  } else if (qtcRef < 500) {
+    qtcEl.classList.add('crit');
+    yEl.classList.add('crit');
+    txt += `<strong>Anlamlı uzun QTc</strong> (≥480). Senkop/aile ölümü öyküsü değerli. Pediatri kardiyoloji konsültasyonu. Schwartz skoru, gen testi düşün.`;
+  } else {
+    qtcEl.classList.add('crit');
+    yEl.classList.add('crit');
+    txt += `<strong>QTc ≥ 500 — torsade riski yüksek.</strong> Acil kardiyoloji, K + Mg replase, QT uzatan ilaçları kes, monitör.`;
+  }
+
+  txt += `<br><br><strong>Sık QT uzatan ilaçlar:</strong> makrolitler (azitromisin, eritromisin), florokinolonlar, ondansetron, antifungal (flukonazol, ketokonazol), antipsikotik (haloperidol, ziprasidon), TCA, sitalopram, amiodaron, sotalol, metadon. Elektrolit: K↓, Mg↓, Ca↓ uzatır.`;
+
+  yEl.innerHTML = txt;
+}
+
+/* ============================================================
+   EKSEN
+   ============================================================ */
+function computeAxis() {
+  if (!di || !avf) {
+    document.getElementById('axis-out').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('axis-out').style.display = 'block';
+  const n = NORMS[yas];
+  const valEl = document.getElementById('axis-val');
+  const yEl = document.getElementById('axis-yorum');
+  valEl.classList.remove('warn', 'crit');
+  yEl.classList.remove('warn', 'crit', 'info', 'ok');
+
+  let kadran, derece, yorum, cls = '';
+
+  if (di === 'pos' && avf === 'pos') {
+    kadran = '0° – +90°'; derece = 'normal sol-alt kadran';
+    yorum = `<strong>Sol alt kadran</strong>. Erişkin/büyük çocukta normal.`;
+    if (yas === 'yd') {
+      yorum += ` Yenidoğanda <strong>sola kayık</strong> — RV dominansı azalmış görünüyor. AV septal defekt, triküspit atrezisi, sol dominant tek ventrikül düşün.`;
+      cls = 'warn';
+    } else {
+      cls = 'ok';
+    }
+  } else if (di === 'pos' && avf === 'neg') {
+    kadran = '0° – −90°'; derece = 'sol aksis sapması';
+    yorum = `<strong>Sol aksis sapması</strong>. Pediatride <strong>kırmızı bayrak</strong>: AV septal defekt (Down sendromu!), triküspit atrezisi, primum ASD, WPW. LBBB, LVH.`;
+    cls = 'crit';
+  } else if (di === 'neg' && avf === 'pos') {
+    kadran = '+90° – +180°'; derece = 'sağ aksis sapması';
+    if (yas === 'yd') {
+      yorum = `<strong>Sağ aksis</strong>. Yenidoğanda <span class="num">+30° → +180°</span> normal (RV dominansı). 1. ayda sola kayar.`;
+      cls = 'ok';
+    } else if (yas === 'sut') {
+      yorum = `<strong>Sağ aksis</strong>. 1-3 ayda kademeli olarak sola kayar. Persistan sağ aksis: RVH, pulmoner hastalık, ASD/VSD, Fallot, pulmoner stenoz.`;
+      cls = 'warn';
+    } else {
+      yorum = `<strong>Sağ aksis sapması</strong>. Persistan RVH (pulmoner hipertansiyon, kor pulmonale, Fallot, pulmoner stenoz, Eisenmenger), sekundum ASD, sol arka fasiküler blok, dekstrokardi, situs inversus.`;
+      cls = 'crit';
+    }
+  } else if (di === 'neg' && avf === 'neg') {
+    kadran = '−90° – ±180°'; derece = 'kuzey-batı (ekstrem) aksis';
+    yorum = `<strong>Kuzey-batı kadran</strong>. Pediatride patolojiktir. AV septal defekt, kompleks konjenital, dekstrokardi, hiperkalemi, ventriküler kaynaklı ritm. <strong>Elektrot kontrolü</strong> de yap.`;
+    cls = 'crit';
+  } else {
+    // isoelectric durumlar — daha yumuşak yorum
+    kadran = 'sınır kadran';
+    derece = 'isoelectric komponent';
+    yorum = `Hafif değerlendirme zor — DI veya aVF isoelectric. Daha kesin için DII'ye de bak.`;
+    cls = 'info';
+  }
+
+  valEl.textContent = kadran;
+  if (cls === 'crit') valEl.classList.add('crit');
+  else if (cls === 'warn') valEl.classList.add('warn');
+
+  yEl.classList.add(cls || 'info');
+  yEl.innerHTML = `${derece}. ${yorum}<br><br><strong>${NORMS[yas].label}</strong> normal aralık: <span class="num">${n.axisRange[0]}° – +${n.axisRange[1]}°</span>.`;
+}
+
+/* ============================================================
+   PATERN
+   ============================================================ */
+function computePattern() {
+  const patterns = {
+    'p-tsiv':  { class: 'crit',  text: `<strong>Sivri T</strong> → <strong>hiperkalemi</strong>. Eşik K 5.5–6.5. K bak, EKG monitör, Ca glukonat hazır.` },
+    'p-tduz':  { class: 'warn',  text: `<strong>Düz T + U dalgası</strong> → <strong>hipokalemi</strong>. Bazen QT uzar (gerçek QT-U ayrımı). K + Mg replase.` },
+    'p-delta': { class: 'crit',  text: `<strong>Kısa PR + delta dalgası</strong> → <strong>WPW sendromu</strong>. SVT eğiliminde özellikle antidromik ileti varsa aritmi riski yüksek. Pediatri kardiyoloji + EFI önerisi. <strong>AF + WPW</strong> ile dijital/Ca-kanal blokeri verilmez.` },
+    'p-stel':  { class: 'crit',  text: `<strong>ST elevasyonu</strong> → perikardit (yaygın konkav), miyokardit, MI (nadiren, koroner anomali / Kawasaki sonrası), Brugada, erken repolarizasyon (genç sporcu). Klinik bağlam belirleyici. Troponin + EKO.` },
+    'p-stdep': { class: 'warn',  text: `<strong>ST depresyonu</strong> → iskemi, dijital, hipokalemi, sol ventrikül "strain" paterni (LVH), reciprocal STEMI.` },
+    'p-brug':  { class: 'crit',  text: `<strong>Brugada paterni</strong> (V1–V3 coved/saddleback ST) → ani ölüm riski. Aile öyküsü sorgula. Pediatri kardiyoloji + EFI. Ateş tetikleyici — Brugada şüphesi olan hastada ateşi agresif kontrol et.` },
+    'p-pkayb': { class: 'crit',  text: `<strong>P yok + düzensiz RR</strong> → <strong>atriyal fibrilasyon</strong>. Pediatride nadir; konjenital kalp, hiperetiroidi, miyokardit, WPW sonrası. Sinir sistemi, tiroid, EKO. Hız kontrol + antikoagulasyon değerlendir.` },
+    'p-svt':   { class: 'crit',  text: `<strong>Dar QRS taşikardi + P görünmez</strong> → <strong>SVT</strong>. Vagal manevra (yüze buz, valsalva), başarısız → <strong>adenozin 0.1 mg/kg IV (max 6 mg), tekrar 0.2 mg/kg (max 12 mg)</strong>. Hemodinamik bozulma → senkronize kardiyoversiyon 0.5–1 J/kg.` },
+    'p-genis': { class: 'crit',  text: `<strong>Geniş QRS taşikardi</strong> → aksi ispat edilene kadar <strong>VT</strong>. Stabil ise amiodaron 5 mg/kg/30 dk veya prokainamid. Stabil değil → senkronize kardiyoversiyon 0.5–1 J/kg. Nabızsız VT/VF → defibrilasyon 2–4 J/kg + CPR.` },
+    'p-blok':  { class: 'warn',  text: `<strong>AV blok şüphesi</strong>. 1° (PR sabit uzun) — genelde benign. 2° Mobitz I (Wenckebach) — PR giderek uzar, atlamış vuru. 2° Mobitz II — PR sabit, ani atlamış vuru, infranodal lezyon, pace endikasyonu. 3° (komplet) — P-QRS dissosiasyonu, semptomatikse pace.` }
+  };
+
+  let secilen = [];
+  document.querySelectorAll('.pat:checked').forEach(c => {
+    if (patterns[c.id]) secilen.push({ id: c.id, ...patterns[c.id] });
+  });
+
+  const yEl = document.getElementById('pat-yorum');
+  yEl.classList.remove('warn', 'crit', 'info');
+
+  if (secilen.length === 0) {
+    yEl.style.display = 'none';
+    return;
+  }
+
+  yEl.style.display = 'block';
+  const cls = secilen.some(s => s.class === 'crit') ? 'crit' : secilen.some(s => s.class === 'warn') ? 'warn' : 'info';
+  yEl.classList.add(cls);
+  yEl.innerHTML = secilen.map(s => `<div style="margin-bottom:8px;">${s.text}</div>`).join('');
+}
+
+/* ============================================================
+   REFERANS TABLOSU
+   ============================================================ */
+function updateRefTable() {
+  let html = `<thead><tr><th>Yaş</th><th>HR</th><th>PR (üst)</th><th>QRS (üst)</th><th>Aksis</th></tr></thead><tbody>`;
+  Object.keys(NORMS).forEach(k => {
+    const n = NORMS[k];
+    const cur = k === yas ? 'current' : '';
+    html += `<tr class="${cur}"><td>${n.label}</td><td>${n.hr[0]}–${n.hr[1]}</td><td>${n.pr[1]} ms</td><td>${n.qrs[1]} ms</td><td>${n.axisRange[0]}–${n.axisRange[1]}°</td></tr>`;
+  });
+  html += `</tbody>`;
+  document.getElementById('ref-tbl').innerHTML = html;
+}
+
+/* ============================================================
+   ANA RECOMPUTE
+   ============================================================ */
+function recompute() {
+  const rrMs = computeHR();
+  computeIletim();
+  computeQT(rrMs);
+  computeAxis();
+  computePattern();
+}
+
+/* event listeners */
+['rr-kk', 'pr-kk', 'qrs-kk', 'qt-kk'].forEach(id => {
+  document.getElementById(id).addEventListener('input', recompute);
+});
+
+document.querySelectorAll('.pat').forEach(c => {
+  c.addEventListener('change', computePattern);
+});
+
+function resetAll() {
+  ['rr-kk', 'rr-ms', 'pr-kk', 'qrs-kk', 'qt-kk', 'qt-ms'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.querySelectorAll('.pat').forEach(c => c.checked = false);
+  document.querySelectorAll('.axis-btn').forEach(b => b.classList.remove('active'));
+  di = null; avf = null;
+  document.getElementById('hr-out').style.display = 'none';
+  document.getElementById('iletim-out').style.display = 'none';
+  document.getElementById('qt-out').style.display = 'none';
+  document.getElementById('axis-out').style.display = 'none';
+  document.getElementById('pat-yorum').style.display = 'none';
+}
+
+/* init */
+updateRefTable();
+</script>
+
+</body>
+</html>
